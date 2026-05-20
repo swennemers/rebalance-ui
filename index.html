@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portfolio Rebalancer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --blue: #2563eb;
+      --blue-light: #eff6ff;
+      --blue-mid: #bfdbfe;
+      --red: #dc2626;
+      --red-light: #fef2f2;
+      --green: #16a34a;
+      --green-light: #f0fdf4;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --text-light: #94a3b8;
+      --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.05);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 1.25rem 1rem 3rem;
+    }
+
+    header {
+      max-width: 1200px;
+      margin: 0 auto 1.25rem;
+    }
+
+    h1 {
+      font-size: 1.375rem;
+      font-weight: 700;
+      color: var(--blue);
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      margin-top: 0.2rem;
+    }
+
+    /* Warning */
+    .warning {
+      display: none;
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      border-radius: 0.5rem;
+      padding: 0.5rem 0.875rem;
+      font-size: 0.8125rem;
+      color: #92400e;
+      max-width: 1200px;
+      margin: 0 auto 0.875rem;
+    }
+    .warning.visible { display: block; }
+
+    /* Card */
+    .card {
+      background: var(--card);
+      border-radius: 0.75rem;
+      box-shadow: var(--shadow);
+      max-width: 1200px;
+      margin: 0 auto 0.875rem;
+      overflow: hidden;
+    }
+
+    /* Table */
+    .table-wrapper {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+      min-width: 760px;
+    }
+
+    thead th {
+      background: var(--blue-light);
+      color: var(--blue);
+      font-weight: 600;
+      font-size: 0.6875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.625rem 0.75rem;
+      text-align: right;
+      white-space: nowrap;
+      border-bottom: 2px solid var(--blue-mid);
+      user-select: none;
+    }
+    thead th:first-child { text-align: left; }
+    thead th:last-child { width: 2rem; }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.1s;
+    }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: #f8fafc; }
+
+    td {
+      padding: 0.375rem 0.75rem;
+      text-align: right;
+      vertical-align: middle;
+    }
+    td:first-child { text-align: left; }
+    td:last-child { text-align: center; padding: 0.375rem 0.5rem; }
+
+    /* Inputs inside table */
+    .td-input {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 0.375rem;
+      padding: 0.3125rem 0.4375rem;
+      font-size: 0.875rem;
+      font-family: inherit;
+      color: var(--text);
+      width: 100%;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .td-input.name-input { text-align: left; min-width: 80px; }
+    .td-input.num-input  { text-align: right; min-width: 68px; }
+    .td-input:focus {
+      outline: none;
+      border-color: var(--blue);
+      background: var(--blue-light);
+    }
+    .td-input:hover:not(:focus) {
+      border-color: var(--border);
+      background: #f8fafc;
+    }
+
+    /* Calculated cells */
+    .calc { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .calc-muted { color: var(--text-muted); }
+
+    .delta-pos  { color: var(--green); font-weight: 600; }
+    .delta-neg  { color: var(--red);   font-weight: 600; }
+    .delta-zero { color: var(--text-muted); }
+
+    .new-shares      { font-weight: 700; font-size: 1rem; color: var(--blue); }
+    .new-shares-zero { color: var(--text-light); }
+
+    /* Delete button */
+    .btn-delete {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--text-light);
+      padding: 0.25rem 0.375rem;
+      border-radius: 0.25rem;
+      font-size: 1rem;
+      line-height: 1;
+      transition: color 0.12s, background 0.12s;
+    }
+    .btn-delete:hover { color: var(--red); background: var(--red-light); }
+
+    /* Table footer */
+    .table-footer {
+      padding: 0.625rem 0.875rem;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.4375rem 0.875rem;
+      border-radius: 0.5rem;
+      font-size: 0.875rem;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.12s;
+      border: none;
+    }
+    .btn-primary   { background: var(--blue); color: white; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary { background: white; color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: #f8fafc; border-color: #cbd5e1; }
+
+    /* Investment panel */
+    .investment-panel {
+      max-width: 1200px;
+      margin: 0 auto 0.875rem;
+      display: flex;
+      gap: 0.75rem;
+      align-items: flex-end;
+      flex-wrap: wrap;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      flex: 1;
+      min-width: 180px;
+      max-width: 300px;
+    }
+
+    .input-label {
+      font-size: 0.6875rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .input-field {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      padding: 0.5625rem 0.875rem;
+      font-size: 1rem;
+      font-family: inherit;
+      color: var(--text);
+      box-shadow: var(--shadow);
+      transition: border-color 0.12s, box-shadow 0.12s;
+      width: 100%;
+    }
+    .input-field:focus {
+      outline: none;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(37,99,235,0.12);
+    }
+
+    /* Summary panel */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    }
+
+    .summary-item {
+      padding: 0.875rem 1.125rem;
+      border-right: 1px solid var(--border);
+    }
+    .summary-item:last-child { border-right: none; }
+
+    @media (max-width: 560px) {
+      .summary-item {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .summary-item:last-child { border-bottom: none; }
+    }
+
+    .summary-label {
+      font-size: 0.6375rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 0.2rem;
+    }
+
+    .summary-value {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .summary-value.highlight { color: var(--blue); }
+    .summary-value.positive  { color: var(--green); }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Portfolio Rebalancer</h1>
+    <p class="subtitle">Distribute new capital to reach your target allocation</p>
+  </header>
+
+  <div class="warning" id="warning"></div>
+
+  <div class="card">
+    <div class="table-wrapper">
+      <table id="portfolio-table">
+        <thead>
+          <tr>
+            <th>Name / Ticker</th>
+            <th>Shares</th>
+            <th>Price (€)</th>
+            <th>Value (€)</th>
+            <th>Current %</th>
+            <th>Target %</th>
+            <th>Delta %</th>
+            <th>New Shares</th>
+            <th>After %</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+    <div class="table-footer">
+      <button class="btn btn-secondary" onclick="addRow()">+ Add row</button>
+    </div>
+  </div>
+
+  <div class="investment-panel">
+    <div class="input-group">
+      <label class="input-label" for="new-investment">New Investment (€)</label>
+      <input type="text" class="input-field" id="new-investment"
+             placeholder="0,00" inputmode="decimal" autocomplete="off" />
+    </div>
+  </div>
+
+  <div class="card" id="summary-card" style="display:none">
+    <div class="summary-grid" id="summary-grid"></div>
+  </div>
+
+  <script>
+    // ── State ─────────────────────────────────────────────────────────────────
+    let rows = [];
+    let nextId = 1;
+    const STORAGE_KEY = 'rebalance-ui-v1';
+
+    // ── European number helpers ───────────────────────────────────────────────
+    function parseNum(str) {
+      if (str === null || str === undefined || str === '') return NaN;
+      // Remove dots used as thousands separators, swap decimal comma to dot
+      return parseFloat(String(str).trim().replace(/\./g, '').replace(',', '.'));
+    }
+
+    function fmtNum(n, dec = 2) {
+      if (isNaN(n) || n === null) return '—';
+      return new Intl.NumberFormat('de-DE', {
+        minimumFractionDigits: dec,
+        maximumFractionDigits: dec
+      }).format(n);
+    }
+
+    function fmtPct(n, dec = 1) {
+      if (isNaN(n) || n === null) return '—';
+      return fmtNum(n, dec) + ' %';
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    // ── LocalStorage ─────────────────────────────────────────────────────────
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        rows: rows.map(({ id, name, shares, price, target }) => ({ id, name, shares, price, target })),
+        nextId,
+        newInvestment: document.getElementById('new-investment').value
+      }));
+    }
+
+    function load() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const d = JSON.parse(raw);
+        rows = d.rows ?? [];
+        nextId = d.nextId ?? (rows.length + 1);
+        if (d.newInvestment) document.getElementById('new-investment').value = d.newInvestment;
+        return rows.length > 0;
+      } catch { return false; }
+    }
+
+    // ── Row management ────────────────────────────────────────────────────────
+    function addRowData({ name = '', shares = '', price = '', target = '' } = {}) {
+      rows.push({ id: nextId++, name, shares, price, target });
+    }
+
+    function addRow() {
+      addRowData();
+      renderTable();
+      save();
+      const inputs = document.querySelectorAll('.name-input');
+      if (inputs.length) inputs[inputs.length - 1].focus();
+    }
+
+    function deleteRow(id) {
+      if (rows.length <= 1) return;
+      rows = rows.filter(r => r.id !== id);
+      renderTable();
+      save();
+    }
+
+    // ── Calculations ──────────────────────────────────────────────────────────
+    function calcAll(newInv) {
+      const enriched = rows.map(r => {
+        const sharesN = parseNum(r.shares);
+        const priceN  = parseNum(r.price);
+        const targetN = parseNum(r.target);
+        const value   = (!isNaN(sharesN) && !isNaN(priceN)) ? sharesN * priceN : NaN;
+        return { ...r, sharesN, priceN, targetN, value };
+      });
+
+      const totalCurrent = enriched.reduce((s, r) => s + (isNaN(r.value) ? 0 : r.value), 0);
+      const newTotal = totalCurrent + newInv;
+
+      // Compute each ETF's raw deficit vs its ideal final value
+      const withNeeded = enriched.map(r => {
+        const currentPct = totalCurrent > 0 && !isNaN(r.value) ? (r.value / totalCurrent) * 100 : NaN;
+        const delta      = (!isNaN(currentPct) && !isNaN(r.targetN)) ? r.targetN - currentPct : NaN;
+        const needed     = (!isNaN(r.targetN) && !isNaN(r.value)) ? (r.targetN / 100) * newTotal - r.value : NaN;
+        return { ...r, currentPct, delta, needed };
+      });
+
+      // When overweight ETFs exist we don't sell them, so the underweight ETFs'
+      // combined deficit can exceed newInv. Scale all buys down proportionally
+      // so total spending never exceeds the available budget.
+      const totalNeeded = withNeeded.reduce((s, r) => s + (r.needed > 0 ? r.needed : 0), 0);
+      const scale = (newInv > 0 && totalNeeded > newInv) ? newInv / totalNeeded : 1;
+
+      const withDelta = withNeeded.map(r => {
+        let newShares = 0;
+        if (newInv > 0 && r.needed > 0 && !isNaN(r.priceN) && r.priceN > 0) {
+          newShares = Math.floor((r.needed * scale) / r.priceN);
+        }
+        return { ...r, newShares };
+      });
+
+      const totalCost    = withDelta.reduce((s, r) => s + (!isNaN(r.priceN) ? r.newShares * r.priceN : 0), 0);
+      const newPortfolio = totalCurrent + totalCost;
+      const remaining    = Math.max(0, newInv - totalCost);
+
+      const final = withDelta.map(r => {
+        let afterPct = NaN;
+        if (newPortfolio > 0 && !isNaN(r.value) && !isNaN(r.priceN)) {
+          afterPct = ((r.value + r.newShares * r.priceN) / newPortfolio) * 100;
+        }
+        return { ...r, afterPct };
+      });
+
+      return { rows: final, totalCurrent, totalCost, remaining, newPortfolio };
+    }
+
+    // ── Render ────────────────────────────────────────────────────────────────
+    function renderTable() {
+      const tbody = document.getElementById('table-body');
+      tbody.innerHTML = '';
+
+      rows.forEach(row => {
+        const tr = document.createElement('tr');
+        tr.dataset.id = row.id;
+        tr.innerHTML = `
+          <td><input type="text" class="td-input name-input" placeholder="e.g. VWCE"
+                value="${esc(row.name)}" data-field="name" /></td>
+          <td><input type="text" class="td-input num-input" placeholder="0"
+                value="${esc(row.shares)}" data-field="shares" inputmode="decimal" /></td>
+          <td><input type="text" class="td-input num-input" placeholder="0,00"
+                value="${esc(row.price)}" data-field="price" inputmode="decimal" /></td>
+          <td class="calc calc-muted" data-calc="value">—</td>
+          <td class="calc calc-muted" data-calc="currentPct">—</td>
+          <td><input type="text" class="td-input num-input" placeholder="0,0"
+                value="${esc(row.target)}" data-field="target" inputmode="decimal" /></td>
+          <td class="calc" data-calc="delta">—</td>
+          <td class="calc" data-calc="newShares">—</td>
+          <td class="calc calc-muted" data-calc="afterPct">—</td>
+          <td><button class="btn-delete" onclick="deleteRow(${row.id})" title="Remove">×</button></td>
+        `;
+
+        tr.querySelectorAll('[data-field]').forEach(input => {
+          input.addEventListener('input', e => {
+            const rowObj = rows.find(r => r.id === parseInt(tr.dataset.id));
+            if (rowObj) {
+              rowObj[e.target.dataset.field] = e.target.value;
+              refresh();
+              save();
+            }
+          });
+        });
+
+        tbody.appendChild(tr);
+      });
+
+      refresh();
+    }
+
+    function refresh() {
+      const newInv = Math.max(0, parseNum(document.getElementById('new-investment').value) || 0);
+      const { rows: calc, totalCurrent, totalCost, remaining, newPortfolio } = calcAll(newInv);
+
+      // Warning: targets ≠ 100%
+      const warning = document.getElementById('warning');
+      const validTargets = calc.filter(r => !isNaN(r.targetN));
+      if (validTargets.length > 0) {
+        const sum = validTargets.reduce((s, r) => s + r.targetN, 0);
+        if (Math.abs(sum - 100) > 0.05) {
+          warning.textContent = `Target percentages sum to ${fmtNum(sum, 1)} % — should be 100 %.`;
+          warning.classList.add('visible');
+        } else {
+          warning.classList.remove('visible');
+        }
+      } else {
+        warning.classList.remove('visible');
+      }
+
+      // Update cells
+      calc.forEach(r => {
+        const tr = document.querySelector(`tr[data-id="${r.id}"]`);
+        if (!tr) return;
+
+        tr.querySelector('[data-calc="value"]').textContent =
+          isNaN(r.value) ? '—' : fmtNum(r.value) + ' €';
+
+        tr.querySelector('[data-calc="currentPct"]').textContent =
+          isNaN(r.currentPct) ? '—' : fmtPct(r.currentPct);
+
+        const dc = tr.querySelector('[data-calc="delta"]');
+        if (isNaN(r.delta)) {
+          dc.textContent = '—'; dc.className = 'calc';
+        } else {
+          const sign = r.delta > 0.05 ? '+' : '';
+          dc.textContent = sign + fmtPct(r.delta);
+          dc.className = 'calc ' + (r.delta > 0.05 ? 'delta-pos' : r.delta < -0.05 ? 'delta-neg' : 'delta-zero');
+        }
+
+        const nc = tr.querySelector('[data-calc="newShares"]');
+        if (newInv <= 0) {
+          nc.textContent = '—'; nc.className = 'calc';
+        } else {
+          nc.textContent = String(r.newShares);
+          nc.className = 'calc ' + (r.newShares > 0 ? 'new-shares' : 'new-shares-zero');
+        }
+
+        tr.querySelector('[data-calc="afterPct"]').textContent =
+          (newInv > 0 && !isNaN(r.afterPct)) ? fmtPct(r.afterPct) : '—';
+      });
+
+      // Summary
+      const summaryCard = document.getElementById('summary-card');
+      const summaryGrid = document.getElementById('summary-grid');
+      if (newInv <= 0) {
+        summaryCard.style.display = 'none';
+        return;
+      }
+      summaryCard.style.display = '';
+      summaryGrid.innerHTML = `
+        <div class="summary-item">
+          <div class="summary-label">Portfolio before</div>
+          <div class="summary-value">${fmtNum(totalCurrent)} €</div>
+        </div>
+        <div class="summary-item">
+          <div class="summary-label">New investment</div>
+          <div class="summary-value highlight">${fmtNum(newInv)} €</div>
+        </div>
+        <div class="summary-item">
+          <div class="summary-label">Shares cost</div>
+          <div class="summary-value">${fmtNum(totalCost)} €</div>
+        </div>
+        <div class="summary-item">
+          <div class="summary-label">Remaining cash</div>
+          <div class="summary-value ${remaining > 0.005 ? 'positive' : ''}">${fmtNum(remaining)} €</div>
+        </div>
+        <div class="summary-item">
+          <div class="summary-label">Portfolio after</div>
+          <div class="summary-value highlight">${fmtNum(newPortfolio)} €</div>
+        </div>
+      `;
+    }
+
+    // ── Init ──────────────────────────────────────────────────────────────────
+    (function init() {
+      if (!load()) {
+        for (let i = 0; i < 4; i++) addRowData();
+      }
+      renderTable();
+      document.getElementById('new-investment').addEventListener('input', () => { refresh(); save(); });
+    })();
+  </script>
+</body>
+</html>
